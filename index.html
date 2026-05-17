@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quiz Sayt</title>
+  <style>
+    *{ margin:0; padding:0; box-sizing:border-box; font-family:Arial, sans-serif; }
+    body{ min-height:100vh; display:flex; justify-content:center; align-items:center; background:#111; padding:20px; }
+    .container{ width:100%; max-width:420px; display:flex; flex-direction:column; gap:18px; }
+    button{ width:100%; min-height:62px; border:none; border-radius:16px; font-size:18px; font-weight:bold; cursor:pointer; transition:0.2s; padding:14px; }
+    button:active{ transform:scale(0.97); }
+    .btn1{ background:white; color:black; }
+    .btn2{ background:#ff4d4d; color:white; }
+    .overlay{ position:fixed; inset:0; background:rgba(0,0,0,0.95); display:none; justify-content:center; align-items:center; padding:18px; z-index:999; }
+    .box{ width:100%; max-width:520px; color:white; text-align:center; display:flex; flex-direction:column; gap:14px; max-height:90vh; overflow-y:auto; }
+    h1{ font-size:20px; line-height:1.4; word-break:break-word; }
+    .option{ background:#222; color:white; width:100%; min-height:58px; font-size:15px; padding:16px; border-radius:14px; border:none; }
+    .option:active{ transform:scale(0.97); }
+    .option:hover{ background:#333; }
+    .go{ background:#00c853; color:white; }
+    .close{ background:white; color:black; }
+    p{ opacity:0.9; }
+
+    /* --- Rain game styles --- */
+    #rainWrapper{ width:100%; display:flex; flex-direction:column; gap:10px; }
+    #rainScorebar{ display:flex; justify-content:space-between; align-items:center; padding:8px 14px; background:#1a1a1a; border-radius:12px; }
+    #rainScorebar span{ color:#fff; font-size:15px; font-weight:bold; }
+    #rainTimerWrap{ height:6px; background:#333; border-radius:3px; }
+    #rainTimerBar{ height:6px; background:#00c853; border-radius:3px; width:100%; transition:width 0.15s linear; }
+    #rainCanvas{
+      position:relative; width:100%; height:420px;
+      background:#111; border-radius:16px; overflow:hidden;
+      border:1.5px solid #333;
+    }
+    .rain-btn{
+      position:absolute; border:none; border-radius:14px;
+      font-size:15px; font-weight:bold; cursor:pointer;
+      user-select:none; display:flex; align-items:center; justify-content:center;
+      transition:transform 0.08s;
+    }
+    .rain-btn:active{ transform:scale(0.93); }
+    .rain-btn.green{ background:#00c853; color:#fff; }
+    .rain-btn.red{ background:#ff3d3d; color:#fff; }
+    #rainResult{
+      position:absolute; inset:0; background:rgba(0,0,0,0.88);
+      display:none; justify-content:center; align-items:center;
+      flex-direction:column; gap:16px; border-radius:14px;
+    }
+    #rainResult h2{ color:#fff; font-size:20px; }
+    #rainResult .rain-retry{
+      background:white; color:black; border:none; border-radius:12px;
+      padding:12px 28px; font-size:15px; font-weight:bold; cursor:pointer;
+      width:auto; min-height:unset;
+    }
+    #rainResult .rain-close{
+      background:#333; color:white; border:none; border-radius:12px;
+      padding:12px 28px; font-size:15px; font-weight:bold; cursor:pointer;
+      width:auto; min-height:unset;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <button class="btn1" onclick="openLink()">WhatsApp Aç</button>
+  <button class="btn2" onclick="openScreen()">Ekranı Aç</button>
+</div>
+
+<!-- OVERLAY -->
+<div class="overlay" id="screen">
+
+  <!-- INTRO BOX -->
+  <div class="box" id="introBox">
+    <h1 id="introText">Bu seçimi etmək üçün doğrulama suallarını cavablamalısınız</h1>
+    <p>Sualları düzgün cavablayın</p>
+    <button class="go" onclick="startQuiz()">Suallara keç</button>
+    <button class="close" onclick="closeScreen()">Bağla</button>
+  </div>
+
+  <!-- QUIZ BOX -->
+  <div class="box" id="quizBox" style="display:none;">
+    <h1 id="question"></h1>
+    <button class="option" onclick="checkAnswer(this)"></button>
+    <button class="option" onclick="checkAnswer(this)"></button>
+    <button class="option" onclick="checkAnswer(this)"></button>
+    <button class="option" onclick="checkAnswer(this)"></button>
+    <p id="result"></p>
+    <button class="close" onclick="closeScreen()">Bağla</button>
+  </div>
+
+  <!-- RAIN GAME BOX (2nd verification) -->
+  <div class="box" id="rainBox" style="display:none;">
+    <h1>2-ci Doğrulama</h1>
+    <p style="font-size:13px; opacity:0.7;">5 yaşıl "Qəbul" düyməsini bas — qırmızılardan qaç!</p>
+    <div id="rainWrapper">
+      <div id="rainScorebar">
+        <span>✅ Qəbul: <span id="greenScore">0</span>/5</span>
+        <span id="rainTimerLabel" style="color:#aaa; font-size:13px;">20 san</span>
+        <span>❌ Redd: <span id="redScore">0</span></span>
+      </div>
+      <div id="rainTimerWrap"><div id="rainTimerBar"></div></div>
+      <div id="rainCanvas">
+        <div id="rainResult">
+          <h2 id="rainResultText">✅ Tamamlandı!</h2>
+          <button class="rain-retry" onclick="restartRain()">Yenidən cəhd et</button>
+          <button class="rain-close" onclick="closeScreen()">Bağla</button>
+        </div>
+      </div>
+    </div>
+    <button class="close" style="margin-top:8px;" onclick="closeScreen()">Bağla</button>
+  </div>
+
+</div>
+
+<script>
+let current = 0;
+let verificationStep = 1;
+
+const questions = [
+  {
+    q: "Şabalıd nə rəng olur?",
+    options: ["Benövşəyi","Çəhrayı","Şabalıdı","Firuzəyi"],
+    correct: "Şabalıdı"
+  },
+  {
+    q: "Azərbaycanın paytaxtı hansıdır?",
+    options: ["Gəncə","Bakı","Sumqayıt","Şəki"],
+    correct: "Bakı"
+  },
+  {
+    q: "Əgər şüurun kvant koherensiyası ilə işlədiyini iddia edən fərziyyə doğrudursa; determinist bir kainatda neyronların mikrotubulalarında baş verən dalğa funksiyasının obyektiv kollapsı ($OR$), subyektin xalis iradə azadlığını (free will) tamamilə təsadüfi bir stoxastik fluktuasiyaya endirgəmiş olurmu?",
+    options: [
+      "Bəli, çünki şorba effekti yaranır.",
+      "Xeyr, endirgəmir, çünki obyektiv kollaps fundamental həndəsə ilə idarə olunur.",
+      "Tam illüziyadır, insan beyni kvadrat kökdür.",
+      "Kosmik dumanlıq onu idarə edir."
+    ],
+    correct: "Xeyr, endirgəmir, çünki obyektiv kollaps fundamental həndəsə ilə idarə olunur."
+  }
+];
+
+function openLink(){ window.open("https://wa.me/994500000000","_blank"); }
+
+function openScreen(){
+  if(verificationStep === 2){
+    document.getElementById("screen").style.display = "flex";
+    document.getElementById("introBox").style.display = "none";
+    document.getElementById("quizBox").style.display = "none";
+    document.getElementById("rainBox").style.display = "flex";
+    launchRain();
+    return;
+  }
+  document.getElementById("screen").style.display = "flex";
+  showIntro("Bu seçimi etmək üçün doğrulama suallarını cavablamalısınız");
+}
+
+function showIntro(msg){
+  document.getElementById("introText").innerText = msg;
+  document.getElementById("introBox").style.display = "flex";
+  document.getElementById("quizBox").style.display = "none";
+  document.getElementById("rainBox").style.display = "none";
+}
+
+function closeScreen(){
+  document.getElementById("screen").style.display = "none";
+  stopRain();
+  resetQuiz();
+}
+
+function startQuiz(){
+  current = 0;
+  if(verificationStep === 2){
+    document.getElementById("introBox").style.display = "none";
+    document.getElementById("rainBox").style.display = "flex";
+    launchRain();
+    return;
+  }
+  document.getElementById("introBox").style.display = "none";
+  document.getElementById("quizBox").style.display = "flex";
+  loadQuestion();
+}
+
+function loadQuestion(){
+  const q = questions[current];
+  const questionEl = document.getElementById("question");
+  questionEl.innerText = q.q;
+  questionEl.style.fontSize = q.q.length > 90 ? "14px" : "20px";
+  const opts = document.querySelectorAll(".option");
+  opts.forEach((btn,i) => { btn.style.display="block"; btn.innerText = q.options[i]; });
+  document.getElementById("result").innerText = "";
+}
+
+function checkAnswer(btn){
+  const q = questions[current];
+  if(btn.innerText === q.correct){
+    current++;
+    if(current >= questions.length){
+      verificationStep = 2;
+      document.getElementById("quizBox").style.display = "none";
+      document.getElementById("introBox").style.display = "flex";
+      document.getElementById("introText").innerText = "2-ci verificationdan keçməlisiniz";
+    } else {
+      loadQuestion();
+    }
+  } else {
+    const res = document.getElementById("result");
+    res.innerText = "Səhv cavab! Başdan başlanır...";
+    res.style.color = "red";
+    setTimeout(() => { resetQuiz(); }, 1000);
+  }
+}
+
+function resetQuiz(){
+  current = 0;
+  document.querySelectorAll(".option").forEach(b => b.style.display="block");
+  document.getElementById("introBox").style.display = "flex";
+  document.getElementById("quizBox").style.display = "none";
+  document.getElementById("rainBox").style.display = "none";
+  document.getElementById("result").innerText = "";
+}
+
+/* ===== RAIN GAME ===== */
+let rainBtns = [];
+let greenCount = 0;
+let redCount = 0;
+let rainAnim;
+let rainSpawnTimer;
+let rainCountdown;
+let rainGameOver = false;
+const GAME_DURATION = 20;
+const TARGET_GREEN = 5;
+
+function launchRain(){
+  rainGameOver = false;
+  greenCount = 0;
+  redCount = 0;
+  document.getElementById("greenScore").textContent = 0;
+  document.getElementById("redScore").textContent = 0;
+  document.getElementById("rainTimerBar").style.background = "#00c853";
+  document.getElementById("rainTimerBar").style.width = "100%";
+  document.getElementById("rainResult").style.display = "none";
+  rainBtns.forEach(b => b.el.remove());
+  rainBtns = [];
+  rainAnimate();
+  rainSpawnLoop();
+  rainTimer();
+}
+
+function rainCanvasW(){ return document.getElementById("rainCanvas").offsetWidth || 340; }
+function rainCanvasH(){ return document.getElementById("rainCanvas").offsetHeight || 420; }
+
+function spawnRainBtn(){
+  if(rainGameOver) return;
+  const isRed = Math.random() < 0.2;
+  const el = document.createElement("button");
+  el.className = "rain-btn " + (isRed ? "red" : "green");
+  el.textContent = isRed ? "Redd" : "Qəbul";
+  const w = isRed ? 84 : 96;
+  const h = 44;
+  el.style.width = w + "px";
+  el.style.height = h + "px";
+  const x = Math.random() * (rainCanvasW() - w - 10) + 5;
+  let y = -h - 5;
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  const baseSpeed = 2.8;
+  const speed = isRed ? baseSpeed * 2.5 : baseSpeed;
+  const obj = { el, x, y, speed, isRed, w, h, clicked: false };
+  rainBtns.push(obj);
+  document.getElementById("rainCanvas").appendChild(el);
+  el.addEventListener("click", () => {
+    if(obj.clicked || rainGameOver) return;
+    obj.clicked = true;
+    if(isRed){
+      redCount++;
+      document.getElementById("redScore").textContent = redCount;
+      el.style.background = "#ff8800";
+      el.style.opacity = "0.4";
+      setTimeout(() => el.remove(), 250);
+      rainBtns = rainBtns.filter(b => b !== obj);
+    } else {
+      greenCount++;
+      document.getElementById("greenScore").textContent = greenCount;
+      el.style.background = "#69f0ae";
+      el.style.opacity = "0.5";
+      setTimeout(() => el.remove(), 250);
+      rainBtns = rainBtns.filter(b => b !== obj);
+      if(greenCount >= TARGET_GREEN) endRain(true);
+    }
+  });
+}
+
+function rainAnimate(){
+  if(rainGameOver) return;
+  const h = rainCanvasH();
+  rainBtns = rainBtns.filter(obj => {
+    if(obj.clicked) return false;
+    obj.y += obj.speed;
+    obj.el.style.top = obj.y + "px";
+    if(obj.y > h + 10){ obj.el.remove(); return false; }
+    return true;
+  });
+  rainAnim = requestAnimationFrame(rainAnimate);
+}
+
+function rainSpawnLoop(){
+  spawnRainBtn();
+  rainSpawnTimer = setInterval(() => { if(!rainGameOver) spawnRainBtn(); }, 350);
+}
+
+function rainTimer(){
+  let t = GAME_DURATION;
+  document.getElementById("rainTimerLabel").textContent = t + " san";
+  rainCountdown = setInterval(() => {
+    t--;
+    document.getElementById("rainTimerLabel").textContent = t + " san";
+    document.getElementById("rainTimerBar").style.width = (t / GAME_DURATION * 100) + "%";
+    if(t <= 5) document.getElementById("rainTimerBar").style.background = "#ff3d3d";
+    if(t <= 0) endRain(greenCount >= TARGET_GREEN);
+  }, 1000);
+}
+
+function endRain(success){
+  if(rainGameOver) return;
+  rainGameOver = true;
+  stopRain();
+  rainBtns.forEach(b => b.el.remove());
+  rainBtns = [];
+  if(success){
+    verificationStep = 1;
+    document.getElementById("screen").style.display = "none";
+  } else {
+    document.getElementById("rainResultText").textContent = "❌ Vaxt bitdi! Yenidən cəhd edin.";
+    document.getElementById("rainResult").style.display = "flex";
+  }
+}
+
+function stopRain(){
+  clearInterval(rainSpawnTimer);
+  clearInterval(rainCountdown);
+  cancelAnimationFrame(rainAnim);
+}
+
+function restartRain(){
+  stopRain();
+  rainBtns.forEach(b => b.el.remove());
+  rainBtns = [];
+  launchRain();
+}
+</script>
+</body>
+</html>
